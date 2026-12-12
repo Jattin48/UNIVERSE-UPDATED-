@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { College } from '../models/college.model';
 import { environment } from '../../environments/environment';
@@ -12,7 +12,7 @@ export class CollegeService {
 
   constructor(private http: HttpClient) {}
 
-  searchColleges(filters: any = {}): Observable<College[]> {
+  searchColleges(filters: any = {}): Observable<HttpResponse<College[]>> {
     let params = new HttpParams();
     Object.keys(filters).forEach((key) => {
       if (filters[key] !== null && filters[key] !== undefined && filters[key] !== '') {
@@ -20,7 +20,10 @@ export class CollegeService {
       }
     });
 
-    return this.http.get<College[]>(`${this.apiUrl}/search`, { params });
+    return this.http.get<College[]>(`${this.apiUrl}/search`, {
+      params,
+      observe: 'response',
+    });
   }
 
   getCollegeById(id: string): Observable<College> {

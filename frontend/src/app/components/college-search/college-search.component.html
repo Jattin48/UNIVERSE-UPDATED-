@@ -124,7 +124,14 @@
       <div class="college-grid" *ngIf="!isLoading">
         <div class="college-card" *ngFor="let col of colleges">
           <div class="card-image-box">
-            <img [src]="col.images && col.images.length ? col.images[0] : 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80'" [alt]="col.name" />
+            <img
+              [src]="getCollegeImage(col)"
+              [alt]="col.name"
+              width="480"
+              height="240"
+              loading="lazy"
+              decoding="async"
+            />
             <span class="badge-type" [ngClass]="col.type">{{ col.type }}</span>
             <span class="badge-rating">★ {{ col.rating || '4.5' }}</span>
           </div>
@@ -178,6 +185,15 @@
           </div>
         </div>
       </div>
+
+      <button
+        *ngIf="hasMoreColleges && !isLoading"
+        class="btn-load-more"
+        (click)="loadMoreColleges()"
+        [disabled]="isLoadingMore"
+      >
+        {{ isLoadingMore ? 'Loading...' : 'Load more colleges' }}
+      </button>
     </main>
   </div>
 </div>

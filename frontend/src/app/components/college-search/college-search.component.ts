@@ -19,9 +19,12 @@ import { College } from '../../models/college.model';
 export class CollegeSearchComponent implements OnInit, OnDestroy {
   colleges: College[] = [];
   isLoading = false;
+  isLoadingMore = false;
+  hasMoreColleges = false;
+  private currentPage = 1;
   errorMessage = '';
   private readonly searchQueryChanges = new Subject<string>();
-  private readonly searchRequests = new Subject<void>();
+  private readonly searchRequests = new Subject<{ append: boolean }>();
   private readonly searchSubscriptions = new Subscription();
   private lastRequestedSearchQuery = '';
 
@@ -70,8 +73,10 @@ export class CollegeSearchComponent implements OnInit, OnDestroy {
       this.searchRequests
         .pipe(throttleTime(1000, asyncScheduler, { leading: true, trailing: true }))
         .pipe(
-          switchMap(() => {
-            this.isLoading = true;
+          switchMap((request) => {
+            this.currentPage = request.append ? this.currentPage + 1 : 1;
+            this.isLoading = !request.append;
+            this.isLoadingMore = request.append;
             this.errorMessage = '';
             this.lastRequestedSearchQuery = this.searchQuery.trim();
 
@@ -84,11 +89,16 @@ export class CollegeSearchComponent implements OnInit, OnDestroy {
               budgetMin: this.budgetMin,
               budgetMax: this.budgetMax,
               minRating: this.minRating,
+              page: this.currentPage,
             };
 
             return this.collegeService.searchColleges(filters).pipe(
               catchError(() => {
+                if (request.append) {
+                  this.currentPage -= 1;
+                }
                 this.isLoading = false;
+                this.isLoadingMore = false;
                 this.errorMessage = 'Failed to load colleges. Make sure backend is running.';
                 return EMPTY;
               })
@@ -96,8 +106,13 @@ export class CollegeSearchComponent implements OnInit, OnDestroy {
           })
         )
         .subscribe((res) => {
-          this.colleges = res;
+          const results = res.body || [];
+          this.colleges = this.isLoadingMore
+            ? [...this.colleges, ...results]
+            : results;
+          this.hasMoreColleges = res.headers.get('X-Has-More') === 'true';
           this.isLoading = false;
+          this.isLoadingMore = false;
         })
     );
 
@@ -116,7 +131,13 @@ export class CollegeSearchComponent implements OnInit, OnDestroy {
   }
 
   fetchColleges() {
-    this.searchRequests.next();
+    this.searchRequests.next({ append: false });
+  }
+
+  loadMoreColleges() {
+    if (this.hasMoreColleges && !this.isLoadingMore) {
+      this.searchRequests.next({ append: true });
+    }
   }
 
   resetFilters() {
@@ -217,5 +238,28 @@ export class CollegeSearchComponent implements OnInit, OnDestroy {
   getLowestFee(college: College): number {
     if (!college.coursesOffered || college.coursesOffered.length === 0) return 0;
     return Math.min(...college.coursesOffered.map((c) => c.annualFee));
+  }
+
+  getCollegeImage(college: College): string {
+    const image = college.images?.[0];
+    if (!image) {
+      return 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=480&h=240&q=65';
+    }
+
+    try {
+      const url = new URL(image);
+      if (url.hostname === 'images.unsplash.com') {
+        url.searchParams.set('auto', 'format');
+        url.searchParams.set('fit', 'crop');
+        url.searchParams.set('w', '480');
+        url.searchParams.set('h', '240');
+        url.searchParams.set('q', '65');
+        return url.toString();
+      }
+    } catch {
+      return image;
+    }
+
+    return image;
   }
 }

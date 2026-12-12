@@ -81,7 +81,33 @@ const searchColleges = async (req, res) => {
       };
     }
 
-    const colleges = await College.find(query).sort({ rating: -1, createdAt: -1 });
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const pageSize = 12;
+    const results = await College.find(query)
+      .select({
+        name: 1,
+        location: 1,
+        type: 1,
+        affiliation: 1,
+        coursesOffered: 1,
+        facilities: 1,
+        images: { $slice: 1 },
+        rating: 1,
+      })
+      .sort({ rating: -1, createdAt: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize + 1)
+      .lean();
+
+    const colleges = results.slice(0, pageSize).map((college) => ({
+      ...college,
+      coursesOffered: college.coursesOffered || [],
+      facilities: college.facilities || [],
+      images: college.images || [],
+    }));
+
+    res.set('X-Has-More', String(results.length > pageSize));
+    res.set('Access-Control-Expose-Headers', 'X-Has-More');
     res.json(colleges);
   } catch (error) {
     console.error('College search error:', error);
