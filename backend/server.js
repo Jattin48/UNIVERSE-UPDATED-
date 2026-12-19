@@ -57,7 +57,7 @@ function configureRoutes() {
   const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes ka window
     max: 100, // Har IP se 15 minute me max 100 requests allow hongi
-    standardHeaders: true, // `RateLimit-*` headers return karega
+    standardHeaders: true, // `RateLimit-*` headers return ka6rega
     legacyHeaders: false, // `X-RateLimit-*` headers disable karega
     store: createRateLimitStore('universe:rate-limit:global:'),
     message: {
